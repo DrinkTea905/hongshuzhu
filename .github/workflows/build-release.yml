@@ -49,12 +49,13 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Decode Fixed Android Release Keystore
-        if: ${{ secrets.HSZ_KEYSTORE_BASE64 != '' }}
         env:
           HSZ_KEYSTORE_BASE64: ${{ secrets.HSZ_KEYSTORE_BASE64 }}
         run: |
-          echo "$HSZ_KEYSTORE_BASE64" | base64 --decode > /tmp/hongshuzhu-release.p12
-          echo "HSZ_KEYSTORE_PATH=/tmp/hongshuzhu-release.p12" >> "$GITHUB_ENV"
+          if [ -n "$HSZ_KEYSTORE_BASE64" ]; then
+            echo "$HSZ_KEYSTORE_BASE64" | base64 --decode > /tmp/hongshuzhu-release.p12
+            echo "HSZ_KEYSTORE_PATH=/tmp/hongshuzhu-release.p12" >> "$GITHUB_ENV"
+          fi
 
       - name: Build Android Release APK
         working-directory: android
@@ -73,17 +74,23 @@ jobs:
           ls -lh release-assets/
 
       - name: Generate Signed OTA Update Manifest (on v* tags)
-        if: startsWith(github.ref, 'refs/tags/v') && secrets.HSZ_OTA_PRIVATE_KEY_PEM != ''
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           HSZ_OTA_PRIVATE_KEY_PEM: ${{ secrets.HSZ_OTA_PRIVATE_KEY_PEM }}
           HSZ_RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          CHANGELOG="$(git log -1 --pretty=%B | head -n 5)"
-          HSZ_CHANGELOG="$CHANGELOG" node packages/core/scripts/sign-manifest.mjs
+          if [ -n "$HSZ_OTA_PRIVATE_KEY_PEM" ]; then
+            CHANGELOG="$(git log -1 --pretty=%B | head -n 5)"
+            HSZ_CHANGELOG="$CHANGELOG" node packages/core/scripts/sign-manifest.mjs
+          fi
 
       - name: Publish Signed Manifest & Core JS to OTA Branch (on v* tags)
-        if: startsWith(github.ref, 'refs/tags/v') && secrets.HSZ_OTA_PRIVATE_KEY_PEM != ''
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
+          if [ ! -f release-assets/update-manifest.json ]; then
+            echo "Skipping OTA branch push (no signed manifest generated)"
+            exit 0
+          fi
           OTA_DIR="$(mktemp -d)"
           cp release-assets/update-manifest.json "$OTA_DIR/update-manifest.json"
           cp release-assets/hongshuzhu-core.js "$OTA_DIR/hongshuzhu-core.js"
