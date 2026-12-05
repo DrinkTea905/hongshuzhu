@@ -3,7 +3,7 @@
   // package.json
   var package_default = {
     name: "@hongshuzhu/core",
-    version: "1.0.4",
+    version: "1.0.5",
     private: true,
     type: "module",
     description: "Core mobile layout refactor, typography, themes, and UX enhancements for HongShuZhu (Android WebView + Userscript).",
