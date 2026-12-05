@@ -150,6 +150,9 @@ describe('HongShuZhu Core Engine', () => {
 
   it('handles native back button hierarchy (Aa drawer -> login modal -> note modal -> fallback)', () => {
     window.__HSZ_INITIALIZED__ = false;
+    window.__HSZ_RUNTIME__ = undefined;
+    initHongShuZhu();
+    // Simulate repeated WebView evaluateJavascript re-invocation (must NOT desync drawer state)
     initHongShuZhu();
 
     expect(typeof window.__HSZ_HANDLE_BACK__).toBe('function');

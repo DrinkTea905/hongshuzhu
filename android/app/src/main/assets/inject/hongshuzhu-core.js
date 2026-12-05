@@ -1665,10 +1665,12 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
     }
   }
   function initHongShuZhu() {
-    if (window.__HSZ_INITIALIZED__) {
-      ensureDomMounted();
+    if (window.__HSZ_RUNTIME__) {
+      window.__HSZ_RUNTIME__.ensureDomMounted();
       return;
     }
+    window.__HSZ_RUNTIME__ = { ensureDomMounted };
+    window.__HSZ_INITIALIZED__ = true;
     if (!listenersInstalled) {
       listenersInstalled = true;
       cachedSettings = loadSettings();
@@ -1728,7 +1730,6 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
       window.addEventListener("load", ensureDomMounted, { once: true });
     }
     ensureDomMounted();
-    window.__HSZ_INITIALIZED__ = true;
   }
   var isTestEnv = typeof globalThis !== "undefined" && Boolean(globalThis.__vitest_worker__);
   if (!isTestEnv && typeof window !== "undefined" && typeof document !== "undefined" && /(^|\.)xiaohongshu\.com$/i.test(window.location.hostname)) {

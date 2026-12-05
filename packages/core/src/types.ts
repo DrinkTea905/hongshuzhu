@@ -32,6 +32,9 @@ declare global {
   interface Window {
     HszBridge?: HszNativeBridge;
     __HSZ_INITIALIZED__?: boolean;
+    __HSZ_RUNTIME__?: {
+      ensureDomMounted: () => void;
+    };
     __HSZ_HANDLE_BACK__?: () => boolean;
     __HSZ_CAN_PULL_REFRESH__?: () => boolean;
     __HSZ_OPEN_SETTINGS__?: () => void;

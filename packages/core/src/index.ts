@@ -94,11 +94,14 @@ function ensureDomMounted(): void {
 }
 
 export function initHongShuZhu(): void {
-  // Always ensure DOM styles & UI are healthy when re-invoked by onPageStarted/onPageFinished
-  if (window.__HSZ_INITIALIZED__) {
-    ensureDomMounted();
+  // Reuse the single active runtime across repeated WebView evaluateJavascript calls
+  if (window.__HSZ_RUNTIME__) {
+    window.__HSZ_RUNTIME__.ensureDomMounted();
     return;
   }
+
+  window.__HSZ_RUNTIME__ = { ensureDomMounted };
+  window.__HSZ_INITIALIZED__ = true;
 
   if (!listenersInstalled) {
     listenersInstalled = true;
@@ -169,7 +172,6 @@ export function initHongShuZhu(): void {
   }
 
   ensureDomMounted();
-  window.__HSZ_INITIALIZED__ = true;
 }
 
 const isTestEnv =
