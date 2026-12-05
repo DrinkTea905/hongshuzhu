@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hsz_accent">#FF2442</color>
+    <color name="hsz_surface_light">#FFFFFF</color>
+    <color name="hsz_surface_dark">#111214</color>
+    <color name="hsz_surface_sepia">#F6EFE2</color>
+    <color name="ic_launcher_background">#FF5468</color>
+</resources>

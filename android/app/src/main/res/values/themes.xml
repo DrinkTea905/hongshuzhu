@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.HongShuZhu" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/hsz_surface_light</item>
+        <item name="android:statusBarColor">@color/hsz_surface_light</item>
+        <item name="android:navigationBarColor">@color/hsz_surface_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="colorAccent">@color/hsz_accent</item>
+    </style>
+</resources>

@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+packages/core/dist/
+
+# Android generated files
+android/.gradle/
+android/.idea/
+android/local.properties
+android/build/
+android/app/build/
+android/captures/
+android/*.iml
+android/app/*.iml
+*.jks
+*.keystore
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
+npm-debug.log*

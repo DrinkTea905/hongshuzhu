@@ -1,0 +1,21 @@
+{
+  "name": "@hongshuzhu/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Core mobile layout refactor, typography, themes, and UX enhancements for HongShuZhu (Android WebView + Userscript).",
+  "scripts": {
+    "build:bundle": "esbuild src/index.ts --bundle --format=iife --target=es2020 --charset=utf8 --outfile=dist/hongshuzhu-core.js",
+    "build:userscript": "npm run build:bundle && node scripts/emit-targets.mjs --userscript",
+    "build:android-assets": "npm run build:bundle && node scripts/emit-targets.mjs --android",
+    "build": "npm run build:bundle && node scripts/emit-targets.mjs --all",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.1",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

@@ -1,0 +1,186 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { initHongShuZhu } from '../src/index';
+import { isBlockedAppUrl } from '../src/interceptors';
+import { extractCleanImageUrl } from '../src/media';
+import { canPullToRefresh, detectActiveTab } from '../src/navigation';
+import { clampFontScale, loadSettings, sanitizeSettings, saveSettings } from '../src/storage';
+import { applySettingsToDocument, CORE_STYLE_ID, injectCoreStyles } from '../src/styles';
+import { DEFAULT_SETTINGS } from '../src/types';
+import { mountHongShuZhuUi, UI_HOST_ID } from '../src/ui';
+import { ensureMobileViewport } from '../src/viewport';
+
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.has(key) ? store.get(key)! : null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, String(value));
+    },
+  };
+}
+
+describe('HongShuZhu Core Engine', () => {
+  beforeEach(() => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+    document.documentElement.removeAttribute('style');
+    document.documentElement.removeAttribute('data-hsz-theme');
+    Object.defineProperty(window, 'localStorage', {
+      value: createMemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  it('clamps and sanitizes user settings safely', () => {
+    expect(clampFontScale(80)).toBe(100);
+    expect(clampFontScale(180)).toBe(150);
+    expect(clampFontScale(123)).toBe(125);
+    expect(clampFontScale('invalid')).toBe(DEFAULT_SETTINGS.fontScale);
+
+    const sanitized = sanitizeSettings({
+      fontScale: 137,
+      theme: 'sepia',
+      lineHeight: 'relaxed',
+      hideLive: false,
+      hideRedDots: true,
+    });
+    expect(sanitized.fontScale).toBe(135);
+    expect(sanitized.theme).toBe('sepia');
+    expect(sanitized.lineHeight).toBe('relaxed');
+    expect(sanitized.hideLive).toBe(false);
+    expect(sanitized.hideRedDots).toBe(true);
+
+    saveSettings(sanitized);
+    expect(loadSettings()).toEqual(sanitized);
+  });
+
+  it('forces a single clean 1:1 mobile viewport meta tag', () => {
+    document.head.innerHTML =
+      '<meta name="viewport" content="width=1200"><meta name="viewport" content="width=980">';
+    ensureMobileViewport(document);
+    const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="viewport"]');
+    expect(metas.length).toBe(1);
+    expect(metas[0].content).toContain('width=device-width');
+    expect(metas[0].content).toContain('initial-scale=1.0');
+  });
+
+  it('blocks Xiaohongshu app-launch schemes while allowing normal web URLs', () => {
+    expect(isBlockedAppUrl('xhsdiscover://item/12345')).toBe(true);
+    expect(isBlockedAppUrl('xhs://home')).toBe(true);
+    expect(isBlockedAppUrl('intent://open#Intent;end')).toBe(true);
+    expect(isBlockedAppUrl('https://www.xiaohongshu.com/download')).toBe(true);
+    expect(isBlockedAppUrl('https://www.xiaohongshu.com/explore')).toBe(false);
+    expect(isBlockedAppUrl('/search_result?keyword=test')).toBe(false);
+  });
+
+  it('extracts watermark-free high-res image URLs from Xiaohongshu CDN', () => {
+    expect(
+      extractCleanImageUrl(
+        'https://sns-webpic-qc.xhscdn.com/20260101/abc123!nd_dft_wlteh_webp_3'
+      )
+    ).toBe('https://sns-webpic-qc.xhscdn.com/20260101/abc123');
+
+    expect(
+      extractCleanImageUrl(
+        'https://sns-img-hw.xhscdn.com/1000g008/photo?imageView2/2/w/1080/format/jpg'
+      )
+    ).toBe('https://sns-img-hw.xhscdn.com/1000g008/photo');
+
+    expect(extractCleanImageUrl('https://example.com/pic.jpg?foo=1')).toBe(
+      'https://example.com/pic.jpg?foo=1'
+    );
+  });
+
+  it('detects active bottom navigation tab and pull-to-refresh safety', () => {
+    expect(detectActiveTab('/explore')).toBe('explore');
+    expect(detectActiveTab('/search_result')).toBe('search');
+    expect(detectActiveTab('/notification')).toBe('notification');
+    expect(detectActiveTab('/user/profile/123')).toBe('me');
+
+    expect(canPullToRefresh(document)).toBe(true);
+    document.body.innerHTML = '<div class="note-detail-mask"></div>';
+    expect(canPullToRefresh(document)).toBe(false);
+  });
+
+  it('injects core styles, applies document attributes, and mounts interactive Aa drawer', () => {
+    injectCoreStyles(document);
+    expect(document.getElementById(CORE_STYLE_ID)).not.toBeNull();
+
+    applySettingsToDocument(
+      { ...DEFAULT_SETTINGS, fontScale: 135, hideRedDots: true },
+      'sepia',
+      document
+    );
+    expect(document.documentElement.style.getPropertyValue('--hsz-font-scale')).toBe('1.35');
+    expect(document.documentElement.dataset.hszTheme).toBe('sepia');
+    expect(document.documentElement.dataset.hszHideRedDots).toBe('1');
+
+    const onChange = vi.fn();
+    const ui = mountHongShuZhuUi(DEFAULT_SETTINGS, 'light', onChange);
+    const host = document.getElementById(UI_HOST_ID);
+    expect(host).not.toBeNull();
+    expect(ui.isDrawerOpen()).toBe(false);
+
+    const aaBtn = host!.shadowRoot!.querySelector<HTMLButtonElement>('.hsz-aa-btn')!;
+    aaBtn.click();
+    expect(ui.isDrawerOpen()).toBe(true);
+
+    const sepiaBtn = host!.shadowRoot!.querySelector<HTMLButtonElement>('[data-theme-opt="sepia"]')!;
+    sepiaBtn.click();
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ theme: 'sepia' }));
+
+    ui.closeDrawer();
+    expect(ui.isDrawerOpen()).toBe(false);
+  });
+
+  it('handles native back button hierarchy (Aa drawer -> note modal -> fallback)', () => {
+    window.__HSZ_INITIALIZED__ = false;
+    initHongShuZhu();
+
+    expect(typeof window.__HSZ_HANDLE_BACK__).toBe('function');
+    expect(typeof window.__HSZ_CAN_PULL_REFRESH__).toBe('function');
+
+    // Open Aa drawer -> Back closes drawer first
+    window.__HSZ_OPEN_SETTINGS__?.();
+    expect(window.__HSZ_CAN_PULL_REFRESH__?.()).toBe(false);
+    expect(window.__HSZ_HANDLE_BACK__?.()).toBe(true);
+
+    // Simulate open note modal -> Back clicks close button
+    const mask = document.createElement('div');
+    mask.className = 'note-detail-mask';
+    const noteContainer = document.createElement('div');
+    noteContainer.id = 'noteContainer';
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'close-circle';
+    let closed = false;
+    closeBtn.addEventListener('click', () => {
+      closed = true;
+      mask.remove();
+    });
+    mask.append(noteContainer, closeBtn);
+    document.body.appendChild(mask);
+
+    expect(window.__HSZ_CAN_PULL_REFRESH__?.()).toBe(false);
+    expect(window.__HSZ_HANDLE_BACK__?.()).toBe(true);
+    expect(closed).toBe(true);
+
+    // Nothing left open -> returns false so Android handles WebView back/exit
+    expect(window.__HSZ_HANDLE_BACK__?.()).toBe(false);
+    expect(window.__HSZ_CAN_PULL_REFRESH__?.()).toBe(true);
+  });
+});
