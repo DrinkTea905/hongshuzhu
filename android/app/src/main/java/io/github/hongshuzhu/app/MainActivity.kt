@@ -6,7 +6,9 @@ import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
+import android.util.Log
 import android.view.View
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -194,6 +196,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                if (consoleMessage != null) {
+                    val msg = consoleMessage.message()
+                    if (msg.contains("[HSZ]") || consoleMessage.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                        Log.d(
+                            "HongShuZhu",
+                            "[JS:${consoleMessage.messageLevel()}] $msg (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})"
+                        )
+                    }
+                }
+                return super.onConsoleMessage(consoleMessage)
+            }
+
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 loadingProgress.progress = newProgress
                 if (newProgress >= 95) {

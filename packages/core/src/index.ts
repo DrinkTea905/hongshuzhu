@@ -1,60 +1,73 @@
 import { installInterceptors } from './interceptors';
 import { installMediaEnhancements } from './media';
-import { canPullToRefresh, closeNoteModal, isNoteModalOpen } from './navigation';
+import {
+  canPullToRefresh,
+  closeLoginModal,
+  closeNoteModal,
+  isLoginModalOpen,
+  isNoteModalOpen,
+} from './navigation';
 import { loadSettings, resolveTheme, saveSettings } from './storage';
-import { applySettingsToDocument, injectCoreStyles } from './styles';
+import { applySettingsToDocument, CORE_STYLE_ID, injectCoreStyles } from './styles';
 import type { HszSettings } from './types';
-import { mountHongShuZhuUi, type HszUiController } from './ui';
+import { mountHongShuZhuUi, UI_HOST_ID, type HszUiController } from './ui';
 import { ensureMobileViewport } from './viewport';
 
-export function initHongShuZhu(): void {
-  if (window.__HSZ_INITIALIZED__) {
+let cachedSettings: HszSettings | null = null;
+let uiController: HszUiController | null = null;
+let listenersInstalled = false;
+let observerStarted = false;
+let mediaController: { scanVideos: () => void } | null = null;
+
+function showToast(msg: string): void {
+  if (uiController) {
+    uiController.showToast(msg);
+  } else {
+    window.HszBridge?.showToast?.(msg);
+  }
+}
+
+function applyAll(nextSettings: HszSettings, persist: boolean): void {
+  cachedSettings = persist ? saveSettings(nextSettings) : nextSettings;
+  const resolvedTheme = resolveTheme(cachedSettings.theme);
+  applySettingsToDocument(cachedSettings, resolvedTheme);
+  uiController?.updateSettings(cachedSettings, resolvedTheme);
+  window.HszBridge?.onThemeChanged?.(resolvedTheme);
+}
+
+function ensureDomMounted(): void {
+  if (!document.documentElement) {
     return;
   }
-  window.__HSZ_INITIALIZED__ = true;
 
-  let settings: HszSettings = loadSettings();
-  let ui: HszUiController | null = null;
+  if (!cachedSettings) {
+    cachedSettings = loadSettings();
+  }
 
-  const applyAll = (nextSettings: HszSettings, persist: boolean) => {
-    settings = persist ? saveSettings(nextSettings) : nextSettings;
-    const resolvedTheme = resolveTheme(settings.theme);
-    applySettingsToDocument(settings, resolvedTheme);
-    ui?.updateSettings(settings, resolvedTheme);
-    window.HszBridge?.onThemeChanged?.(resolvedTheme);
-  };
-
-  // Apply viewport & CSS as early as possible (document-start) to prevent FOUC / tiny font flash
   ensureMobileViewport();
   injectCoreStyles();
-  applyAll(settings, false);
+  applyAll(cachedSettings, false);
 
-  const showToast = (msg: string) => {
-    if (ui) {
-      ui.showToast(msg);
-    } else {
-      window.HszBridge?.showToast?.(msg);
-    }
-  };
+  if (!document.body) {
+    return;
+  }
 
-  installInterceptors(() => {
-    showToast('红薯猪已拦截跳转官方 App');
-  });
+  // Re-mount Shadow DOM UI if Vue SSR hydration wiped or replaced body children
+  if (!uiController || !document.getElementById(UI_HOST_ID)) {
+    uiController = mountHongShuZhuUi(
+      cachedSettings,
+      resolveTheme(cachedSettings.theme),
+      (next) => applyAll(next, true)
+    );
+    // eslint-disable-next-line no-console
+    console.log('[HSZ] UI mounted');
+  }
 
-  const media = installMediaEnhancements(showToast);
+  mediaController?.scanVideos();
+  uiController.updateRouteState();
 
-  const onDomReady = () => {
-    ensureMobileViewport();
-    injectCoreStyles();
-
-    ui = mountHongShuZhuUi(settings, resolveTheme(settings.theme), (next) => {
-      applyAll(next, true);
-    });
-
-    media.scanVideos();
-    ui.updateRouteState();
-
-    // Debounced MutationObserver for Xiaohongshu Vue SPA transitions (note modals, videos, viewport)
+  if (!observerStarted) {
+    observerStarted = true;
     let rafScheduled = false;
     const observer = new MutationObserver(() => {
       if (rafScheduled) return;
@@ -62,75 +75,103 @@ export function initHongShuZhu(): void {
       window.requestAnimationFrame(() => {
         rafScheduled = false;
         ensureMobileViewport();
-        media.scanVideos();
-        ui?.updateRouteState();
+        if (!document.getElementById(CORE_STYLE_ID)) {
+          injectCoreStyles();
+        }
+        if (document.body && !document.getElementById(UI_HOST_ID) && cachedSettings) {
+          uiController = mountHongShuZhuUi(
+            cachedSettings,
+            resolveTheme(cachedSettings.theme),
+            (next) => applyAll(next, true)
+          );
+        }
+        mediaController?.scanVideos();
+        uiController?.updateRouteState();
       });
     });
-
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
-  };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', onDomReady, { once: true });
-  } else {
-    onDomReady();
+    observer.observe(document.body, { childList: true, subtree: true });
   }
-
-  // Listen to SPA history transitions
-  const wrapHistory = (method: 'pushState' | 'replaceState') => {
-    const orig = window.history[method];
-    window.history[method] = function wrappedHistory(...args) {
-      const result = orig.apply(this, args);
-      window.setTimeout(() => ui?.updateRouteState(), 60);
-      return result;
-    };
-  };
-  wrapHistory('pushState');
-  wrapHistory('replaceState');
-  window.addEventListener('popstate', () => {
-    window.setTimeout(() => ui?.updateRouteState(), 60);
-  });
-
-  // React to OS dark-mode changes when theme === 'system'
-  if (window.matchMedia) {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onSchemeChange = () => {
-      if (settings.theme === 'system') {
-        applyAll(settings, false);
-      }
-    };
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', onSchemeChange);
-    }
-  }
-
-  // Expose native Android WebView hooks (hardware back button & pull-to-refresh guard)
-  window.__HSZ_HANDLE_BACK__ = () => {
-    if (ui?.isDrawerOpen()) {
-      ui.closeDrawer();
-      return true;
-    }
-    if (isNoteModalOpen()) {
-      return closeNoteModal();
-    }
-    return false;
-  };
-
-  window.__HSZ_CAN_PULL_REFRESH__ = () => {
-    if (ui?.isDrawerOpen()) {
-      return false;
-    }
-    return canPullToRefresh();
-  };
-
-  window.__HSZ_OPEN_SETTINGS__ = () => {
-    ui?.openDrawer();
-  };
 }
 
-// Auto-bootstrap on Xiaohongshu domains (skipped during Vitest unit tests)
+export function initHongShuZhu(): void {
+  // Always ensure DOM styles & UI are healthy when re-invoked by onPageStarted/onPageFinished
+  if (window.__HSZ_INITIALIZED__) {
+    ensureDomMounted();
+    return;
+  }
+
+  if (!listenersInstalled) {
+    listenersInstalled = true;
+    cachedSettings = loadSettings();
+
+    installInterceptors(() => {
+      showToast('红薯猪已拦截跳转官方 App');
+    });
+    mediaController = installMediaEnhancements(showToast);
+
+    const wrapHistory = (method: 'pushState' | 'replaceState') => {
+      const orig = window.history[method];
+      window.history[method] = function wrappedHistory(...args) {
+        const result = orig.apply(this, args);
+        window.setTimeout(() => uiController?.updateRouteState(), 60);
+        return result;
+      };
+    };
+    wrapHistory('pushState');
+    wrapHistory('replaceState');
+    window.addEventListener('popstate', () => {
+      window.setTimeout(() => uiController?.updateRouteState(), 60);
+    });
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onSchemeChange = () => {
+        if (cachedSettings && cachedSettings.theme === 'system') {
+          applyAll(cachedSettings, false);
+        }
+      };
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onSchemeChange);
+      }
+    }
+
+    // Native Android WebView hooks (hardware Back priority & pull-to-refresh safety)
+    window.__HSZ_HANDLE_BACK__ = () => {
+      if (uiController?.isDrawerOpen()) {
+        uiController.closeDrawer();
+        return true;
+      }
+      if (isLoginModalOpen()) {
+        return closeLoginModal();
+      }
+      if (isNoteModalOpen()) {
+        return closeNoteModal();
+      }
+      return false;
+    };
+
+    window.__HSZ_CAN_PULL_REFRESH__ = () => {
+      if (uiController?.isDrawerOpen()) {
+        return false;
+      }
+      return canPullToRefresh();
+    };
+
+    window.__HSZ_OPEN_SETTINGS__ = () => {
+      uiController?.openDrawer();
+    };
+  }
+
+  // Wait cleanly when Android addDocumentStartJavaScript runs before <html>/<body> exist
+  if (!document.documentElement || document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureDomMounted, { once: true });
+    window.addEventListener('load', ensureDomMounted, { once: true });
+  }
+
+  ensureDomMounted();
+  window.__HSZ_INITIALIZED__ = true;
+}
+
 const isTestEnv =
   typeof globalThis !== 'undefined' &&
   Boolean((globalThis as { __vitest_worker__?: unknown }).__vitest_worker__);

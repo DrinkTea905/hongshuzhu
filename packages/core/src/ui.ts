@@ -65,20 +65,20 @@ function buildShadowCss(): string {
   --shadow: 0 8px 28px rgba(56, 40, 18, 0.18);
 }
 
-/* Top-Right "Aa" Appearance Trigger */
+/* Top-Right "Aa" Appearance Trigger — sits cleanly in open header space left of Search/Follow */
 .hsz-aa-btn {
   position: fixed;
-  top: calc(10px + env(safe-area-inset-top, 0px));
-  right: 12px;
+  top: calc(11px + env(safe-area-inset-top, 0px));
+  right: 112px;
   z-index: 10500;
-  height: 34px;
-  min-width: 44px;
-  padding: 0 11px;
+  height: 32px;
+  min-width: 42px;
+  padding: 0 10px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
   display: inline-flex;

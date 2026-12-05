@@ -148,7 +148,7 @@ describe('HongShuZhu Core Engine', () => {
     expect(ui.isDrawerOpen()).toBe(false);
   });
 
-  it('handles native back button hierarchy (Aa drawer -> note modal -> fallback)', () => {
+  it('handles native back button hierarchy (Aa drawer -> login modal -> note modal -> fallback)', () => {
     window.__HSZ_INITIALIZED__ = false;
     initHongShuZhu();
 
@@ -159,6 +159,23 @@ describe('HongShuZhu Core Engine', () => {
     window.__HSZ_OPEN_SETTINGS__?.();
     expect(window.__HSZ_CAN_PULL_REFRESH__?.()).toBe(false);
     expect(window.__HSZ_HANDLE_BACK__?.()).toBe(true);
+
+    // Simulate open login modal -> Back clicks close icon
+    const loginContainer = document.createElement('div');
+    loginContainer.className = 'login-container';
+    const loginClose = document.createElement('button');
+    loginClose.className = 'icon-btn-wrapper';
+    let loginClosed = false;
+    loginClose.addEventListener('click', () => {
+      loginClosed = true;
+      loginContainer.remove();
+    });
+    loginContainer.appendChild(loginClose);
+    document.body.appendChild(loginContainer);
+
+    expect(window.__HSZ_CAN_PULL_REFRESH__?.()).toBe(false);
+    expect(window.__HSZ_HANDLE_BACK__?.()).toBe(true);
+    expect(loginClosed).toBe(true);
 
     // Simulate open note modal -> Back clicks close button
     const mask = document.createElement('div');
