@@ -1,5 +1,5 @@
 import { installInterceptors } from './interceptors';
-import { installMediaEnhancements } from './media';
+import { installMediaEnhancements, type ImageLightboxController } from './media';
 import {
   canPullToRefresh,
   closeLoginModal,
@@ -17,7 +17,7 @@ let cachedSettings: HszSettings | null = null;
 let uiController: HszUiController | null = null;
 let listenersInstalled = false;
 let observerStarted = false;
-let mediaController: { scanVideos: () => void } | null = null;
+let mediaController: { scanVideos: () => void; lightbox: ImageLightboxController } | null = null;
 
 function showToast(msg: string): void {
   if (uiController) {
@@ -110,7 +110,13 @@ export function initHongShuZhu(): void {
     installInterceptors(() => {
       showToast('红薯猪已拦截跳转官方 App');
     });
-    mediaController = installMediaEnhancements(showToast);
+    mediaController = installMediaEnhancements(showToast, (isLightboxOpen) => {
+      if (isLightboxOpen) {
+        window.HszBridge?.setPullRefreshEnabled?.(false);
+      } else {
+        uiController?.updateRouteState();
+      }
+    });
 
     const wrapHistory = (method: 'pushState' | 'replaceState') => {
       const orig = window.history[method];
@@ -140,6 +146,10 @@ export function initHongShuZhu(): void {
 
     // Native Android WebView hooks (hardware Back priority & pull-to-refresh safety)
     window.__HSZ_HANDLE_BACK__ = () => {
+      if (mediaController?.lightbox.isOpen()) {
+        mediaController.lightbox.close();
+        return true;
+      }
       if (uiController?.isDrawerOpen()) {
         uiController.closeDrawer();
         return true;
@@ -154,7 +164,7 @@ export function initHongShuZhu(): void {
     };
 
     window.__HSZ_CAN_PULL_REFRESH__ = () => {
-      if (uiController?.isDrawerOpen()) {
+      if (mediaController?.lightbox.isOpen() || uiController?.isDrawerOpen()) {
         return false;
       }
       return canPullToRefresh();

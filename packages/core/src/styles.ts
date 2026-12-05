@@ -99,7 +99,12 @@ html[data-hsz-theme="dark"] .interaction-container,
 html[data-hsz-theme="dark"] .note-scroller,
 html[data-hsz-theme="dark"] .comments-container,
 html[data-hsz-theme="dark"] .author-container,
-html[data-hsz-theme="dark"] .interact-container {
+html[data-hsz-theme="dark"] .author-wrapper,
+html[data-hsz-theme="dark"] .engage-bar-container,
+html[data-hsz-theme="dark"] .engage-bar,
+html[data-hsz-theme="dark"] .interact-container,
+html[data-hsz-theme="dark"] .note-detail-mask .header,
+html[data-hsz-theme="dark"] .note-container .header {
   background-color: var(--hsz-bg) !important;
   color: var(--hsz-text) !important;
 }
@@ -118,7 +123,12 @@ html[data-hsz-theme="sepia"] .interaction-container,
 html[data-hsz-theme="sepia"] .note-scroller,
 html[data-hsz-theme="sepia"] .comments-container,
 html[data-hsz-theme="sepia"] .author-container,
-html[data-hsz-theme="sepia"] .interact-container {
+html[data-hsz-theme="sepia"] .author-wrapper,
+html[data-hsz-theme="sepia"] .engage-bar-container,
+html[data-hsz-theme="sepia"] .engage-bar,
+html[data-hsz-theme="sepia"] .interact-container,
+html[data-hsz-theme="sepia"] .note-detail-mask .header,
+html[data-hsz-theme="sepia"] .note-container .header {
   background-color: var(--hsz-bg) !important;
   color: var(--hsz-text) !important;
 }
@@ -234,7 +244,6 @@ html[data-hsz-theme="sepia"] .content-edit {
   padding: 0 !important;
   margin: 0 !important;
   background-color: var(--hsz-bg) !important;
-  z-index: 900 !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   -webkit-overflow-scrolling: touch !important;

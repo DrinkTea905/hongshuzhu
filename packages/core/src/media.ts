@@ -1,5 +1,7 @@
 const SPEED_STEPS = [1, 1.25, 1.5, 2] as const;
 
+export const LIGHTBOX_HOST_ID = 'hsz-lightbox-root';
+
 /**
  * Normalizes a Xiaohongshu CDN image URL to fetch the cleanest, highest-resolution version
  * without watermark suffixes or aggressive thumbnail transforms.
@@ -62,12 +64,411 @@ export function triggerImageSave(imageUrl: string, showToast: (msg: string) => v
 }
 
 /**
- * Installs long-press (550ms) detection on images inside note detail views to save original images,
- * and enhances HTML5 <video> elements with a discreet playback speed pill & fullscreen support.
+ * Finds a previewable image inside a comment item when the user taps a comment image thumbnail,
+ * strictly excluding user avatars and small inline emojis.
  */
-export function installMediaEnhancements(showToast: (msg: string) => void): {
+export function findCommentPreviewImage(target: HTMLElement | null): {
+  rawUrl: string;
+  cleanUrl: string;
+} | null {
+  if (!target) return null;
+
+  const commentRoot = target.closest(
+    '.comments-container, .comment-item, .parent-comment, .sub-comment, .list-container'
+  );
+  if (!commentRoot) return null;
+
+  // Exclude avatars, profile links, and inline emoji images
+  if (
+    target.closest(
+      '.avatar, .avatar-item, .reds-avatar, .author-avatar, .author, a[href*="/user/profile"], [class*="emoji"], .like-wrapper, .reply'
+    )
+  ) {
+    return null;
+  }
+
+  let img: HTMLImageElement | null = null;
+  if (target.tagName === 'IMG') {
+    img = target as HTMLImageElement;
+  } else {
+    const picWrapper = target.closest(
+      '.comment-picture, .pictures, .picture, .comment-img, .img-container, .image-box, [class*="picture"]'
+    );
+    if (picWrapper) {
+      img = picWrapper.querySelector('img');
+    }
+  }
+
+  if (!img) return null;
+
+  // Double-check the resolved <img> itself isn't an avatar or emoji
+  if (
+    img.closest('.avatar, .avatar-item, .reds-avatar, .author, a[href*="/user/profile"]') ||
+    /emoji|avatar/i.test(img.className || '') ||
+    /emoji/i.test(img.src || '')
+  ) {
+    return null;
+  }
+
+  // Ignore tiny decorative icons (when layout dimensions are available)
+  const rect = img.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0 && (rect.width < 44 || rect.height < 44)) {
+    return null;
+  }
+
+  const rawUrl = img.currentSrc || img.src || img.getAttribute('data-src') || '';
+  if (!rawUrl || rawUrl.startsWith('data:image/svg')) {
+    return null;
+  }
+
+  return {
+    rawUrl,
+    cleanUrl: extractCleanImageUrl(rawUrl) || rawUrl,
+  };
+}
+
+export interface ImageLightboxController {
+  open: (rawUrl: string, cleanUrl?: string) => void;
+  close: () => void;
+  isOpen: () => boolean;
+}
+
+export function createImageLightbox(
+  showToast: (msg: string) => void,
+  onVisibilityChange?: (open: boolean) => void
+): ImageLightboxController {
+  let host: HTMLDivElement | null = null;
+  let openState = false;
+  let currentRawUrl = '';
+  let currentCleanUrl = '';
+  let scale = 1;
+  let translateX = 0;
+  let translateY = 0;
+
+  // Touch gesture state
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+  let panStartX = 0;
+  let panStartY = 0;
+  let panOriginX = 0;
+  let panOriginY = 0;
+  let isPanning = false;
+  let lastTapAt = 0;
+
+  let imgEl: HTMLImageElement | null = null;
+  let zoomBtnEl: HTMLButtonElement | null = null;
+  let overlayEl: HTMLDivElement | null = null;
+
+  const applyTransform = () => {
+    if (!imgEl) return;
+    if (scale <= 1.01) {
+      scale = 1;
+      translateX = 0;
+      translateY = 0;
+    }
+    imgEl.style.transform = `translate3d(${translateX}px, ${translateY}px, 0) scale(${scale.toFixed(3)})`;
+    if (zoomBtnEl) {
+      zoomBtnEl.textContent = scale > 1.1 ? '还原' : '放大';
+    }
+  };
+
+  const ensureMounted = () => {
+    if (host && document.getElementById(LIGHTBOX_HOST_ID)) {
+      return;
+    }
+    document.getElementById(LIGHTBOX_HOST_ID)?.remove();
+
+    host = document.createElement('div');
+    host.id = LIGHTBOX_HOST_ID;
+    const shadow = host.attachShadow({ mode: 'open' });
+
+    const style = document.createElement('style');
+    style.textContent = /* css */ `
+      :host { all: initial; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+      .lb-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 13000;
+        background: rgba(0, 0, 0, 0.94);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .lb-overlay.open {
+        display: flex;
+      }
+      .lb-img {
+        max-width: 96vw;
+        max-height: 86dvh;
+        object-fit: contain;
+        border-radius: 4px;
+        will-change: transform;
+        transition: transform 0.14s ease-out;
+        touch-action: none;
+      }
+      .lb-img.dragging {
+        transition: none;
+      }
+      .lb-close {
+        position: fixed;
+        top: calc(14px + env(safe-area-inset-top, 0px));
+        left: 14px;
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(30, 30, 36, 0.72);
+        color: #fff;
+        font-size: 20px;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+      }
+      .lb-toolbar {
+        position: fixed;
+        left: 16px;
+        right: 16px;
+        bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        pointer-events: none;
+      }
+      .lb-hint {
+        color: rgba(255, 255, 255, 0.72);
+        font-size: 12px;
+      }
+      .lb-actions {
+        display: flex;
+        gap: 10px;
+        pointer-events: auto;
+      }
+      .lb-btn {
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(30, 30, 36, 0.76);
+        color: #fff;
+        border-radius: 999px;
+        padding: 7px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+      }
+      .lb-btn-primary {
+        background: #ff2442;
+        border-color: #ff2442;
+      }
+    `;
+
+    overlayEl = document.createElement('div');
+    overlayEl.className = 'lb-overlay';
+    overlayEl.setAttribute('role', 'dialog');
+    overlayEl.setAttribute('aria-modal', 'true');
+    overlayEl.setAttribute('aria-label', '评论大图预览');
+
+    overlayEl.innerHTML = `
+      <img class="lb-img" alt="评论图片预览" />
+      <button type="button" class="lb-close" aria-label="关闭预览">×</button>
+      <div class="lb-toolbar">
+        <span class="lb-hint">双指或双击缩放</span>
+        <div class="lb-actions">
+          <button type="button" class="lb-btn" data-role="zoom">放大</button>
+          <button type="button" class="lb-btn lb-btn-primary" data-role="save">保存原图</button>
+        </div>
+      </div>
+    `;
+
+    shadow.append(style, overlayEl);
+    (document.body || document.documentElement).appendChild(host);
+
+    imgEl = overlayEl.querySelector<HTMLImageElement>('.lb-img')!;
+    zoomBtnEl = overlayEl.querySelector<HTMLButtonElement>('[data-role="zoom"]')!;
+    const closeBtn = overlayEl.querySelector<HTMLButtonElement>('.lb-close')!;
+    const saveBtn = overlayEl.querySelector<HTMLButtonElement>('[data-role="save"]')!;
+
+    // Automatic fallback if cleaned CDN URL without style suffix fails to load
+    imgEl.addEventListener('error', () => {
+      if (imgEl && currentRawUrl && imgEl.src !== currentRawUrl) {
+        imgEl.src = currentRawUrl;
+      }
+    });
+
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      close();
+    });
+
+    zoomBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (scale > 1.1) {
+        scale = 1;
+        translateX = 0;
+        translateY = 0;
+      } else {
+        scale = 2.2;
+        translateX = 0;
+        translateY = 0;
+      }
+      applyTransform();
+    });
+
+    saveBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetUrl = imgEl?.currentSrc || currentCleanUrl || currentRawUrl;
+      if (targetUrl) {
+        showToast('正在保存高清原图…');
+        triggerImageSave(targetUrl, showToast);
+      }
+    });
+
+    overlayEl.addEventListener('click', (e) => {
+      if (e.target === overlayEl) {
+        close();
+      }
+    });
+
+    // Double-tap to zoom on image
+    imgEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const now = Date.now();
+      if (now - lastTapAt < 280) {
+        scale = scale > 1.1 ? 1 : 2.2;
+        translateX = 0;
+        translateY = 0;
+        applyTransform();
+        lastTapAt = 0;
+      } else {
+        lastTapAt = now;
+      }
+    });
+
+    // Pinch-to-zoom & pan gestures
+    overlayEl.addEventListener(
+      'touchstart',
+      (e) => {
+        if (!imgEl) return;
+        if (e.touches.length === 2) {
+          isPanning = false;
+          imgEl.classList.add('dragging');
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          pinchStartScale = scale;
+        } else if (e.touches.length === 1 && scale > 1.05) {
+          isPanning = true;
+          imgEl.classList.add('dragging');
+          panStartX = e.touches[0].clientX;
+          panStartY = e.touches[0].clientY;
+          panOriginX = translateX;
+          panOriginY = translateY;
+        }
+      },
+      { passive: true }
+    );
+
+    overlayEl.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!imgEl) return;
+        if (e.touches.length === 2 && pinchStartDist > 0) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          scale = Math.min(4, Math.max(1, pinchStartScale * (dist / pinchStartDist)));
+          applyTransform();
+        } else if (e.touches.length === 1 && isPanning && scale > 1.05) {
+          translateX = panOriginX + (e.touches[0].clientX - panStartX);
+          translateY = panOriginY + (e.touches[0].clientY - panStartY);
+          applyTransform();
+        }
+      },
+      { passive: true }
+    );
+
+    const endGesture = () => {
+      pinchStartDist = 0;
+      isPanning = false;
+      imgEl?.classList.remove('dragging');
+    };
+    overlayEl.addEventListener('touchend', endGesture, { passive: true });
+    overlayEl.addEventListener('touchcancel', endGesture, { passive: true });
+  };
+
+  const open = (rawUrl: string, cleanUrl?: string) => {
+    if (!rawUrl) return;
+    ensureMounted();
+    currentRawUrl = rawUrl;
+    currentCleanUrl = cleanUrl || extractCleanImageUrl(rawUrl) || rawUrl;
+    scale = 1;
+    translateX = 0;
+    translateY = 0;
+    if (imgEl) {
+      imgEl.src = currentCleanUrl;
+      applyTransform();
+    }
+    overlayEl?.classList.add('open');
+    openState = true;
+    onVisibilityChange?.(true);
+  };
+
+  const close = () => {
+    if (!openState) return;
+    overlayEl?.classList.remove('open');
+    openState = false;
+    scale = 1;
+    translateX = 0;
+    translateY = 0;
+    applyTransform();
+    onVisibilityChange?.(false);
+  };
+
+  return {
+    open,
+    close,
+    isOpen: () => openState,
+  };
+}
+
+/**
+ * Installs:
+ * 1) Full-screen zoomable lightbox on comment image tap (with HD original + save + pinch/double-tap zoom)
+ * 2) Long-press (550ms) detection on images inside note detail views to save original images
+ * 3) Discreet playback speed pill & fullscreen trigger on HTML5 <video> elements
+ */
+export function installMediaEnhancements(
+  showToast: (msg: string) => void,
+  onLightboxChange?: (open: boolean) => void
+): {
   scanVideos: () => void;
+  lightbox: ImageLightboxController;
 } {
+  const lightbox = createImageLightbox(showToast, onLightboxChange);
+
+  // Tap comment image -> open full-screen zoomable HD lightbox
+  document.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target as HTMLElement | null;
+      const found = findCommentPreviewImage(target);
+      if (!found) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      lightbox.open(found.rawUrl, found.cleanUrl);
+    },
+    true
+  );
+
   let pressTimer: number | null = null;
   let startX = 0;
   let startY = 0;
@@ -84,7 +485,7 @@ export function installMediaEnhancements(showToast: (msg: string) => void): {
   document.addEventListener(
     'touchstart',
     (event) => {
-      if (event.touches.length !== 1) {
+      if (event.touches.length !== 1 || lightbox.isOpen()) {
         clearPress();
         return;
       }
@@ -95,7 +496,6 @@ export function installMediaEnhancements(showToast: (msg: string) => void): {
         '.note-detail-mask img, #noteContainer img, .media-container img, .swiper-slide img'
       ) as HTMLImageElement | null;
       if (!img) return;
-      // Ignore tiny avatars and icons
       const rect = img.getBoundingClientRect();
       if (rect.width < 120 || rect.height < 120) return;
 
@@ -195,5 +595,5 @@ export function installMediaEnhancements(showToast: (msg: string) => void): {
     videos.forEach(attachVideoControls);
   };
 
-  return { scanVideos };
+  return { scanVideos, lightbox };
 }

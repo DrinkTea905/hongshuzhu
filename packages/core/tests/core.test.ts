@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initHongShuZhu } from '../src/index';
 import { isBlockedAppUrl } from '../src/interceptors';
-import { extractCleanImageUrl } from '../src/media';
+import {
+  extractCleanImageUrl,
+  findCommentPreviewImage,
+  LIGHTBOX_HOST_ID,
+} from '../src/media';
 import { canPullToRefresh, detectActiveTab } from '../src/navigation';
 import { clampFontScale, loadSettings, sanitizeSettings, saveSettings } from '../src/storage';
 import { applySettingsToDocument, CORE_STYLE_ID, injectCoreStyles } from '../src/styles';
@@ -202,5 +206,49 @@ describe('HongShuZhu Core Engine', () => {
     // Nothing left open -> returns false so Android handles WebView back/exit
     expect(window.__HSZ_HANDLE_BACK__?.()).toBe(false);
     expect(window.__HSZ_CAN_PULL_REFRESH__?.()).toBe(true);
+  });
+
+  it('opens zoomable full-screen lightbox for comment images while ignoring avatars and emojis', () => {
+    window.__HSZ_INITIALIZED__ = false;
+    window.__HSZ_RUNTIME__ = undefined;
+    initHongShuZhu();
+
+    document.body.innerHTML = `
+      <div class="comments-container">
+        <div class="comment-item">
+          <div class="avatar">
+            <img class="avatar-img" src="https://sns-avatar-qc.xhscdn.com/avatar/u1.jpg" />
+          </div>
+          <div class="content">
+            很好看 <img class="note-content-emoji" src="https://fe-static.xhscdn.com/emoji/smile.png" />
+          </div>
+          <div class="comment-picture">
+            <img class="pic" src="https://sns-webpic-qc.xhscdn.com/comment/pic1!nd_prv_wlteh_webp_3" />
+          </div>
+        </div>
+      </div>
+    `;
+
+    const avatarImg = document.querySelector<HTMLImageElement>('.avatar-img')!;
+    const emojiImg = document.querySelector<HTMLImageElement>('.note-content-emoji')!;
+    const commentPic = document.querySelector<HTMLImageElement>('.comment-picture .pic')!;
+
+    expect(findCommentPreviewImage(avatarImg)).toBeNull();
+    expect(findCommentPreviewImage(emojiImg)).toBeNull();
+
+    const matched = findCommentPreviewImage(commentPic);
+    expect(matched).not.toBeNull();
+    expect(matched!.cleanUrl).toBe('https://sns-webpic-qc.xhscdn.com/comment/pic1');
+
+    // Simulate tapping comment image -> lightbox opens and Back button closes lightbox first
+    commentPic.click();
+    const lbHost = document.getElementById(LIGHTBOX_HOST_ID);
+    expect(lbHost).not.toBeNull();
+    const overlay = lbHost!.shadowRoot!.querySelector('.lb-overlay')!;
+    expect(overlay.classList.contains('open')).toBe(true);
+    expect(window.__HSZ_CAN_PULL_REFRESH__?.()).toBe(false);
+
+    expect(window.__HSZ_HANDLE_BACK__?.()).toBe(true);
+    expect(overlay.classList.contains('open')).toBe(false);
   });
 });
