@@ -26,6 +26,11 @@ export interface HszNativeBridge {
   showToast?: (message: string) => void;
   reloadPage?: () => void;
   getAppVersion?: () => string;
+  notifyCoreReady?: (version: string) => void;
+  checkForUpdates?: (manual: boolean) => void;
+  getUpdateInfo?: () => string;
+  setUpdateMirror?: (prefix: string) => void;
+  resetOtaCore?: () => void;
 }
 
 declare global {

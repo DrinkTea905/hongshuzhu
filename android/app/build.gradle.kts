@@ -11,12 +11,12 @@ android {
         applicationId = "io.github.hongshuzhu.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
+        buildConfigField("String", "BUNDLED_CORE_VERSION", "\"1.0.4\"")
     }
 
     signingConfigs {
-        // Optional release keystore via CI environment variables; falls back cleanly to debug signing
         create("release") {
             val keystorePath = System.getenv("HSZ_KEYSTORE_PATH")
             if (!keystorePath.isNullOrBlank()) {

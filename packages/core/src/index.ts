@@ -1,3 +1,4 @@
+import pkg from '../package.json';
 import { installInterceptors } from './interceptors';
 import { installMediaEnhancements, type ImageLightboxController } from './media';
 import {
@@ -59,8 +60,11 @@ function ensureDomMounted(): void {
       resolveTheme(cachedSettings.theme),
       (next) => applyAll(next, true)
     );
+    window.HszBridge?.notifyCoreReady?.(pkg.version);
     // eslint-disable-next-line no-console
-    console.log('[HSZ] UI mounted');
+    console.log(`[HSZ] UI mounted (v${pkg.version})`);
+  } else {
+    window.HszBridge?.notifyCoreReady?.(pkg.version);
   }
 
   mediaController?.scanVideos();

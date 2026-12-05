@@ -1,3 +1,4 @@
+import pkg from '../package.json';
 import { detectActiveTab, isNoteModalOpen, navigateToTab, type NavTabId } from './navigation';
 import {
   DEFAULT_SETTINGS,
@@ -386,6 +387,93 @@ function buildShadowCss(): string {
   cursor: pointer;
 }
 
+.hsz-update-box {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.hsz-update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.hsz-version-meta {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.hsz-version-meta strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hsz-check-btn {
+  border: none;
+  background: var(--accent);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hsz-advanced {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.hsz-advanced summary {
+  cursor: pointer;
+  padding: 4px 2px;
+  user-select: none;
+}
+
+.hsz-advanced-body {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hsz-mirror-row {
+  display: flex;
+  gap: 6px;
+}
+
+.hsz-mirror-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  outline: none;
+}
+
+.hsz-mini-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 /* Toast */
 .hsz-toast {
   position: fixed;
@@ -525,6 +613,25 @@ export function mountHongShuZhuUi(
         <button type="button" class="hsz-footer-btn" data-action="reset">恢复默认</button>
         <button type="button" class="hsz-footer-btn" data-action="reload">刷新页面</button>
       </div>
+
+      <div class="hsz-update-box">
+        <div class="hsz-update-row">
+          <div class="hsz-version-meta" data-role="version-meta">
+            <strong>红薯猪</strong> · 规则 v${pkg.version}
+          </div>
+          <button type="button" class="hsz-check-btn" data-action="check-update">检查更新</button>
+        </div>
+        <details class="hsz-advanced" data-role="update-advanced">
+          <summary>高级更新选项（自定义镜像 / 回退内置规则）</summary>
+          <div class="hsz-advanced-body">
+            <div class="hsz-mirror-row">
+              <input type="url" class="hsz-mirror-input" data-role="mirror-input" placeholder="自定义镜像前缀，如 https://ghfast.top/" />
+              <button type="button" class="hsz-mini-btn" data-action="save-mirror">保存</button>
+            </div>
+            <button type="button" class="hsz-mini-btn" data-action="reset-ota">恢复内置规则并刷新</button>
+          </div>
+        </details>
+      </div>
     </section>
 
     <div class="hsz-toast" role="status" aria-live="polite"></div>
@@ -540,7 +647,36 @@ export function mountHongShuZhuUi(
   const closeBtn = root.querySelector<HTMLButtonElement>('.hsz-close-btn')!;
   const fontSlider = root.querySelector<HTMLInputElement>('[data-role="font-slider"]')!;
   const fontLabel = root.querySelector<HTMLElement>('[data-role="font-label"]')!;
-  const toastEl = root.querySelector<HTMLElement>('.hsz-toast')!;
+  const toastEl = root.querySelector<HTMLElement>('[data-role="toast"], .hsz-toast')!;
+  const versionMetaEl = root.querySelector<HTMLElement>('[data-role="version-meta"]')!;
+  const checkUpdateBtn = root.querySelector<HTMLButtonElement>('[data-action="check-update"]')!;
+  const advancedDetails = root.querySelector<HTMLElement>('[data-role="update-advanced"]')!;
+  const mirrorInput = root.querySelector<HTMLInputElement>('[data-role="mirror-input"]')!;
+
+  const syncUpdateMeta = () => {
+    const bridge = window.HszBridge;
+    if (bridge && typeof bridge.getUpdateInfo === 'function') {
+      try {
+        const info = JSON.parse(bridge.getUpdateInfo()) as {
+          appVersionName?: string;
+          coreVersion?: string;
+          coreSource?: string;
+          mirrorPrefix?: string;
+        };
+        const sourceTag = info.coreSource === 'ota' ? '热更新' : '内置';
+        versionMetaEl.innerHTML = `<strong>App v${info.appVersionName || pkg.version}</strong><br/>规则 v${info.coreVersion || pkg.version}（${sourceTag}）`;
+        mirrorInput.value = info.mirrorPrefix || '';
+        checkUpdateBtn.style.display = '';
+        advancedDetails.style.display = '';
+        return;
+      } catch {
+        // Fall through to browser userscript presentation
+      }
+    }
+    versionMetaEl.innerHTML = `<strong>红薯猪脚本</strong> · v${pkg.version}`;
+    checkUpdateBtn.style.display = 'none';
+    advancedDetails.style.display = 'none';
+  };
 
   const syncControls = (settings: HszSettings, resolvedTheme: ResolvedTheme) => {
     currentSettings = { ...settings };
@@ -581,6 +717,7 @@ export function mountHongShuZhuUi(
 
   const openDrawer = () => {
     drawerOpen = true;
+    syncUpdateMeta();
     backdrop.classList.add('open');
     sheet.classList.add('open');
     syncPullRefreshState();
@@ -690,7 +827,21 @@ export function mountHongShuZhuUi(
     }
   });
 
+  checkUpdateBtn.addEventListener('click', () => {
+    window.HszBridge?.checkForUpdates?.(true);
+  });
+
+  root.querySelector<HTMLButtonElement>('[data-action="save-mirror"]')?.addEventListener('click', () => {
+    window.HszBridge?.setUpdateMirror?.(mirrorInput.value.trim());
+  });
+
+  root.querySelector<HTMLButtonElement>('[data-action="reset-ota"]')?.addEventListener('click', () => {
+    closeDrawer();
+    window.HszBridge?.resetOtaCore?.();
+  });
+
   syncControls(initialSettings, initialTheme);
+  syncUpdateMeta();
   updateRouteState();
 
   return {
