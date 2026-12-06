@@ -637,7 +637,7 @@ export function mountHongShuZhuUi(
           <summary>高级更新选项（自定义镜像 / 回退内置规则）</summary>
           <div class="hsz-advanced-body">
             <div class="hsz-mirror-row">
-              <input type="url" class="hsz-mirror-input" data-role="mirror-input" placeholder="自定义镜像前缀，如 https://ghfast.top/" />
+              <input type="url" class="hsz-mirror-input" data-role="mirror-input" placeholder="自定义镜像前缀，如 https://gh-proxy.com/" />
               <button type="button" class="hsz-mini-btn" data-action="save-mirror">保存</button>
             </div>
             <button type="button" class="hsz-mini-btn" data-action="reset-ota">恢复内置规则并刷新</button>

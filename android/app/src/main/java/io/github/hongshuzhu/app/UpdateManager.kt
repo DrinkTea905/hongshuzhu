@@ -57,8 +57,8 @@ class UpdateManager(private val context: Context) {
         private const val MANIFEST_FILE_NAME = "update-manifest.json"
 
         private val DEFAULT_RELEASE_MIRRORS = listOf(
-            "https://ghfast.top/",
-            "https://gh-proxy.com/"
+            "https://gh-proxy.com/",
+            "https://ghproxy.net/"
         )
     }
 
@@ -162,7 +162,7 @@ class UpdateManager(private val context: Context) {
         }
         ioExecutor.execute {
             val outcome = runCatching {
-                val manifest = fetchSignedManifest(manual)
+                val manifest = fetchSignedManifest(manual, activeCoreVersion)
                     ?: return@runCatching UpdateCheckOutcome.Failed("无法获取有效签名更新清单")
 
                 prefs.edit().putLong(KEY_LAST_CHECK_AT, System.currentTimeMillis()).apply()
@@ -205,31 +205,57 @@ class UpdateManager(private val context: Context) {
 
     private fun buildOtaCandidateUrls(fileName: String, bustCache: Boolean): List<String> {
         val rawUrl = "https://raw.githubusercontent.com/$REPO/ota/$fileName"
+        val latestReleaseFileUrl =
+            "https://github.com/$REPO/releases/latest/download/$fileName"
         val custom = getMirrorPrefix()
         val suffix = if (bustCache) "?t=${System.currentTimeMillis() / 10_000}" else ""
         val urls = mutableListOf<String>()
         if (custom.isNotEmpty()) {
             urls.add("$custom$rawUrl$suffix")
+            urls.add("$custom$latestReleaseFileUrl")
         }
-        urls.add("https://fastly.jsdelivr.net/gh/$REPO@ota/$fileName$suffix")
-        urls.add("https://testingcf.jsdelivr.net/gh/$REPO@ota/$fileName$suffix")
+        // Prefer non-branch-cached sources first to avoid jsDelivr @ota edge cache lag
         for (mirror in DEFAULT_RELEASE_MIRRORS) {
             urls.add("$mirror$rawUrl$suffix")
+            urls.add("$mirror$latestReleaseFileUrl")
         }
         urls.add("$rawUrl$suffix")
+        urls.add(latestReleaseFileUrl)
+        urls.add("https://fastly.jsdelivr.net/gh/$REPO@ota/$fileName$suffix")
+        urls.add("https://testingcf.jsdelivr.net/gh/$REPO@ota/$fileName$suffix")
         return urls
     }
 
-    private fun fetchSignedManifest(manual: Boolean): UpdateManifest? {
+    private fun isManifestNewer(candidate: UpdateManifest, current: UpdateManifest): Boolean {
+        if (candidate.appVersionCode != current.appVersionCode) {
+            return candidate.appVersionCode > current.appVersionCode
+        }
+        return OtaVerifier.compareSemver(candidate.coreVersion, current.coreVersion) > 0
+    }
+
+    private fun fetchSignedManifest(manual: Boolean, activeCoreVersion: String): UpdateManifest? {
+        var best: UpdateManifest? = null
         for (url in buildOtaCandidateUrls(MANIFEST_FILE_NAME, bustCache = manual)) {
             val body = httpGetBytes(url, timeoutMs = 8_000)?.toString(Charsets.UTF_8) ?: continue
             val parsed = parseAndVerifyManifest(body)
-            if (parsed != null) {
-                return parsed
+            if (parsed == null) {
+                Log.w(TAG, "Rejected manifest from $url (invalid JSON or ECDSA signature)")
+                continue
             }
-            Log.w(TAG, "Rejected manifest from $url (invalid JSON or ECDSA signature)")
+            if (best == null || isManifestNewer(parsed, best)) {
+                best = parsed
+            }
+            // Only short-circuit early once we actually found a newer APK or newer JS core;
+            // if a CDN edge POP serves a stale signed manifest <= current version, keep probing other sources!
+            val foundNewerApk = parsed.appVersionCode > BuildConfig.VERSION_CODE
+            val foundNewerCore =
+                OtaVerifier.compareSemver(parsed.coreVersion, activeCoreVersion) > 0 &&
+                    OtaVerifier.compareSemver(parsed.coreVersion, BuildConfig.BUNDLED_CORE_VERSION) > 0
+            if (foundNewerApk || foundNewerCore) {
+                return best
+            }
         }
-        return null
+        return best
     }
 
     private fun parseAndVerifyManifest(rawJson: String): UpdateManifest? {
@@ -297,10 +323,10 @@ class UpdateManager(private val context: Context) {
             if (custom.isNotEmpty()) {
                 urls.add("$custom${manifest.apkUrl}")
             }
-            urls.add(manifest.apkUrl)
             for (mirror in DEFAULT_RELEASE_MIRRORS) {
                 urls.add("$mirror${manifest.apkUrl}")
             }
+            urls.add(manifest.apkUrl)
 
             val targetFile = File(updateCacheDir(), "hongshuzhu-v${manifest.appVersionName}.apk")
             var lastError = "下载失败"
@@ -345,7 +371,10 @@ class UpdateManager(private val context: Context) {
                 connectTimeout = timeoutMs
                 readTimeout = timeoutMs
                 instanceFollowRedirects = true
+                useCaches = false
                 setRequestProperty("User-Agent", "HongShuZhu/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("Cache-Control", "no-cache, no-store")
+                setRequestProperty("Pragma", "no-cache")
             }
             try {
                 if (conn.responseCode !in 200..299) return@runCatching null

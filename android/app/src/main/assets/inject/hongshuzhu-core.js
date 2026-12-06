@@ -3,7 +3,7 @@
   // package.json
   var package_default = {
     name: "@hongshuzhu/core",
-    version: "1.1.0",
+    version: "1.1.1",
     private: true,
     type: "module",
     description: "Core mobile layout refactor, typography, themes, and UX enhancements for HongShuZhu (Android WebView + Userscript).",
@@ -1891,7 +1891,7 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
           <summary>高级更新选项（自定义镜像 / 回退内置规则）</summary>
           <div class="hsz-advanced-body">
             <div class="hsz-mirror-row">
-              <input type="url" class="hsz-mirror-input" data-role="mirror-input" placeholder="自定义镜像前缀，如 https://ghfast.top/" />
+              <input type="url" class="hsz-mirror-input" data-role="mirror-input" placeholder="自定义镜像前缀，如 https://gh-proxy.com/" />
               <button type="button" class="hsz-mini-btn" data-action="save-mirror">保存</button>
             </div>
             <button type="button" class="hsz-mini-btn" data-action="reset-ota">恢复内置规则并刷新</button>
