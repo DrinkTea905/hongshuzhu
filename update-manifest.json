@@ -1,0 +1,15 @@
+{
+  "payload": {
+    "appVersionCode": 8,
+    "appVersionName": "1.1.1",
+    "apkUrl": "https://github.com/DrinkTea905/hongshuzhu/releases/download/v1.1.1/hongshuzhu-android.apk",
+    "apkSha256": "7e4e35c97d92ec6a0a703de0c22c53ae0c50a3b7990d876db172b4c9c04cf6c7",
+    "coreVersion": "1.1.1",
+    "coreSha256": "56bc821b1dc757a64225a282cacefbb3f493f9e253fec535251c0451af262330",
+    "minAppVersionCode": 5,
+    "changelog": "fix: 根治自动更新 CDN 旧缓存误报，支持多源择优取最高版本、无缓存 releases/latest 源与免梯子镜像优先下载 (v1.1.1)",
+    "publishedAt": "2026-12-06T14:56:17.567Z"
+  },
+  "payloadJson": "{\"appVersionCode\":8,\"appVersionName\":\"1.1.1\",\"apkUrl\":\"https://github.com/DrinkTea905/hongshuzhu/releases/download/v1.1.1/hongshuzhu-android.apk\",\"apkSha256\":\"7e4e35c97d92ec6a0a703de0c22c53ae0c50a3b7990d876db172b4c9c04cf6c7\",\"coreVersion\":\"1.1.1\",\"coreSha256\":\"56bc821b1dc757a64225a282cacefbb3f493f9e253fec535251c0451af262330\",\"minAppVersionCode\":5,\"changelog\":\"fix: 根治自动更新 CDN 旧缓存误报，支持多源择优取最高版本、无缓存 releases/latest 源与免梯子镜像优先下载 (v1.1.1)\",\"publishedAt\":\"2026-12-06T14:56:17.567Z\"}",
+  "signature": "MEUCIQCuEF8hf1jeiuhFraDmjcW1O5t37JoAJfRmU+Mdf1x3yQIgPWfWhrcMJDI7X+/ug48MaHZqMnLBzDzgOSjEAqUiOuo="
+}
