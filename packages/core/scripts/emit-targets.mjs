@@ -23,13 +23,13 @@ const emitUserscript = emitAll || args.has('--userscript');
 const emitAndroid = emitAll || args.has('--android');
 
 const USERSCRIPT_HEADER = `// ==UserScript==
-// @name         红薯猪 (HongShuZhu) - 小红书移动大字护眼阅读版
-// @name:en      HongShuZhu - Comfortable Mobile Reader for Xiaohongshu Web
+// @name         小红猪 (XiaoHongZhu) - 小红书移动大字护眼阅读版
+// @name:en      XiaoHongZhu - Comfortable Mobile Reader for Xiaohongshu Web
 // @namespace    https://github.com/DrinkTea905/hongshuzhu
 // @version      ${version}
-// @description  将小红书网页版深度重构为类原生手机 App 体验：1:1 移动大字排版、底部 4 Tab 导航、全屏笔记阅读、Aa 实时字号与护眼/深色主题抽屉、禁止唤起 App、解除复制限制、长按保存原图、视频倍速。纯前端增强，零额外接口请求，不触碰风控红线。
-// @description:en Transform Xiaohongshu Web into a native-like comfortable mobile reader with large typography, bottom navigation, full-screen note view, live Aa appearance sheet (Light/Dark/Sepia), app-launch blocker, copy unlock, image saver, and video speed controls.
-// @author       HongShuZhu Contributors
+// @description  将小红书网页版深度重构为类原生手机 App 体验：1:1 移动大字排版、底部 5 Tab 导航（含外观设置）、全屏笔记阅读与右下角半透明 Aa 调字号、评论区全屏缩放看图、禁止唤起 App、解除复制限制、长按保存原图、视频倍速。纯前端增强，零额外接口请求，不触碰风控红线。
+// @description:en Transform Xiaohongshu Web into a native-like comfortable mobile reader with large typography, 5-tab bottom navigation, full-screen note view with bottom-right Aa button, comment image lightbox, app-launch blocker, copy unlock, image saver, and video speed controls.
+// @author       XiaoHongZhu Contributors
 // @license      MIT
 // @match        https://www.xiaohongshu.com/*
 // @match        https://xiaohongshu.com/*

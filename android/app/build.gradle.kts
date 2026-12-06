@@ -11,9 +11,9 @@ android {
         applicationId = "io.github.hongshuzhu.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.5"
-        buildConfigField("String", "BUNDLED_CORE_VERSION", "\"1.0.5\"")
+        versionCode = 7
+        versionName = "1.1.0"
+        buildConfigField("String", "BUNDLED_CORE_VERSION", "\"1.1.0\"")
     }
 
     signingConfigs {

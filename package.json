@@ -1,8 +1,8 @@
 {
   "name": "hongshuzhu",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "private": true,
-  "description": "红薯猪 (HongShuZhu) — 小红书网页版大字护眼移动重构客户端（Android 原生安全 WebView APK + 同源油猴脚本）",
+  "description": "小红猪 (XiaoHongZhu) — 小红书网页版大字护眼移动重构客户端（Android 原生安全 WebView APK + 同源油猴脚本）",
   "license": "MIT",
   "scripts": {
     "dev:core": "npm --workspace packages/core run dev",

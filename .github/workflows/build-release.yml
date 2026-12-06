@@ -122,5 +122,5 @@ jobs:
             FILES+=(release-assets/update-manifest.json)
           fi
           gh release create "$TAG" "${FILES[@]}" \
-            --title "红薯猪 HongShuZhu $TAG" \
+            --title "小红猪 XiaoHongZhu $TAG" \
             --generate-notes

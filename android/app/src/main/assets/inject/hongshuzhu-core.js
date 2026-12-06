@@ -3,7 +3,7 @@
   // package.json
   var package_default = {
     name: "@hongshuzhu/core",
-    version: "1.0.5",
+    version: "1.1.0",
     private: true,
     type: "module",
     description: "Core mobile layout refactor, typography, themes, and UX enhancements for HongShuZhu (Android WebView + Userscript).",
@@ -799,7 +799,7 @@
       /* css */
       `
 /* ==========================================================================
-   HongShuZhu (红薯猪) Core Mobile Reader Styles v1.0.1
+   小红猪 (XiaoHongZhu) Core Mobile Reader Styles v1.1.0
    Zero-API-touching pure CSS/DOM mobile layout, typography & eye-care themes
    ========================================================================== */
 
@@ -1285,7 +1285,8 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
     explore: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>`,
     search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`,
     notification: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
-    me: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`
+    me: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>`,
+    appearance: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 9.5 5 15 19"/><path d="M6.2 14h6.6"/><path d="M18.5 11.5c1.4 0 2.5.9 2.5 2.4V19"/><path d="M21 15.5h-2.4c-1.3 0-2.1.7-2.1 1.7s.8 1.8 2.1 1.8c1.1 0 2-.6 2.4-1.5"/></svg>`
   };
   function buildShadowCss() {
     return (
@@ -1329,15 +1330,14 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
   --shadow: 0 8px 28px rgba(56, 40, 18, 0.18);
 }
 
-/* Top-Right "Aa" Appearance Trigger — sits cleanly in open header space left of Search/Follow */
-.hsz-aa-btn {
+/* Compact translucent bottom-right "Aa" button — shown ONLY inside full-screen note view when bottom bar hides */
+.hsz-note-aa-btn {
   position: fixed;
-  top: calc(11px + env(safe-area-inset-top, 0px));
-  right: 112px;
+  right: 14px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   z-index: 10500;
-  height: 32px;
-  min-width: 42px;
-  padding: 0 10px;
+  width: 40px;
+  height: 40px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -1348,17 +1348,28 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.9);
+  backdrop-filter: blur(10px);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.15s ease, background-color 0.2s ease;
+  transition: opacity 0.18s ease, transform 0.18s ease, background-color 0.2s ease;
 }
 
-.hsz-aa-btn:active {
-  transform: scale(0.94);
+.hsz-note-aa-btn.visible {
+  opacity: 0.86;
+  pointer-events: auto;
+  transform: scale(1);
 }
 
-/* Bottom 4-Tab Native-like Navigation Bar */
+.hsz-note-aa-btn:active {
+  transform: scale(0.92);
+  opacity: 1;
+}
+
+/* Bottom 5-Tab Native-like Navigation Bar */
 .hsz-bottom-nav {
   position: fixed;
   left: 0;
@@ -1370,7 +1381,7 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
   background: var(--bg);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   align-items: center;
   backdrop-filter: blur(12px);
   transition: transform 0.2s ease, opacity 0.2s ease;
@@ -1780,20 +1791,21 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
     root.className = "hsz-root";
     root.dataset.theme = initialTheme;
     root.innerHTML = `
-    <button type="button" class="hsz-aa-btn" aria-label="外观与阅读设置" title="红薯猪外观设置">Aa</button>
+    <button type="button" class="hsz-note-aa-btn" aria-label="外观与阅读设置" title="小红猪外观设置">Aa</button>
 
-    <nav class="hsz-bottom-nav" aria-label="红薯猪导航栏">
+    <nav class="hsz-bottom-nav" aria-label="小红猪导航栏">
       <button type="button" class="hsz-nav-item" data-tab="explore">${ICONS.explore}<span>发现</span></button>
       <button type="button" class="hsz-nav-item" data-tab="search">${ICONS.search}<span>搜索</span></button>
       <button type="button" class="hsz-nav-item" data-tab="notification">${ICONS.notification}<span>通知</span></button>
       <button type="button" class="hsz-nav-item" data-tab="me">${ICONS.me}<span>我的</span></button>
+      <button type="button" class="hsz-nav-item" data-tab="appearance">${ICONS.appearance}<span>外观</span></button>
     </nav>
 
     <div class="hsz-backdrop"></div>
-    <section class="hsz-sheet" role="dialog" aria-modal="true" aria-label="红薯猪阅读设置">
+    <section class="hsz-sheet" role="dialog" aria-modal="true" aria-label="小红猪阅读设置">
       <div class="hsz-handle"></div>
       <div class="hsz-sheet-header">
-        <div class="hsz-sheet-title">🍠 红薯猪阅读设置 <span class="hsz-badge">实时预览</span></div>
+        <div class="hsz-sheet-title">🐷 小红猪阅读设置 <span class="hsz-badge">实时预览</span></div>
         <button type="button" class="hsz-close-btn">完成</button>
       </div>
 
@@ -1871,7 +1883,7 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
       <div class="hsz-update-box">
         <div class="hsz-update-row">
           <div class="hsz-version-meta" data-role="version-meta">
-            <strong>红薯猪</strong> · 规则 v${package_default.version}
+            <strong>小红猪</strong> · 规则 v${package_default.version}
           </div>
           <button type="button" class="hsz-check-btn" data-action="check-update">检查更新</button>
         </div>
@@ -1892,8 +1904,9 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
   `;
     shadow.append(styleEl, root);
     (document.body || document.documentElement).appendChild(host);
-    const aaBtn = root.querySelector(".hsz-aa-btn");
+    const noteAaBtn = root.querySelector(".hsz-note-aa-btn");
     const bottomNav = root.querySelector(".hsz-bottom-nav");
+    const appearanceTabBtn = root.querySelector('[data-tab="appearance"]');
     const backdrop = root.querySelector(".hsz-backdrop");
     const sheet = root.querySelector(".hsz-sheet");
     const closeBtn = root.querySelector(".hsz-close-btn");
@@ -1918,7 +1931,7 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
         } catch {
         }
       }
-      versionMetaEl.innerHTML = `<strong>红薯猪脚本</strong> · v${package_default.version}`;
+      versionMetaEl.innerHTML = `<strong>小红猪脚本</strong> · v${package_default.version}`;
       checkUpdateBtn.style.display = "none";
       advancedDetails.style.display = "none";
     };
@@ -1958,12 +1971,14 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
       syncUpdateMeta();
       backdrop.classList.add("open");
       sheet.classList.add("open");
+      appearanceTabBtn.classList.add("active");
       syncPullRefreshState();
     };
     const closeDrawer = () => {
       drawerOpen = false;
       backdrop.classList.remove("open");
       sheet.classList.remove("open");
+      appearanceTabBtn.classList.remove("active");
       syncPullRefreshState();
     };
     const showToast2 = (message) => {
@@ -1980,25 +1995,38 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
     const updateRouteState = () => {
       const activeTab = detectActiveTab();
       root.querySelectorAll(".hsz-nav-item").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.tab === activeTab);
+        if (btn.dataset.tab === "appearance") {
+          btn.classList.toggle("active", drawerOpen);
+        } else {
+          btn.classList.toggle("active", btn.dataset.tab === activeTab);
+        }
       });
       const noteOpen = isNoteModalOpen();
       bottomNav.classList.toggle("hidden", noteOpen);
+      noteAaBtn.classList.toggle("visible", noteOpen);
       syncPullRefreshState();
     };
-    aaBtn.addEventListener("click", () => {
+    const toggleDrawer = () => {
       if (drawerOpen) {
         closeDrawer();
       } else {
         openDrawer();
       }
-    });
+    };
+    noteAaBtn.addEventListener("click", toggleDrawer);
     backdrop.addEventListener("click", closeDrawer);
     closeBtn.addEventListener("click", closeDrawer);
     root.querySelectorAll(".hsz-nav-item").forEach((btn) => {
       btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
+        if (tab === "appearance") {
+          toggleDrawer();
+          return;
+        }
         if (tab) {
+          if (drawerOpen) {
+            closeDrawer();
+          }
           navigateToTab(tab);
           window.setTimeout(updateRouteState, 120);
         }
@@ -2180,7 +2208,7 @@ html[data-hsz-hide-search-suggestions="1"] .search-position {
       listenersInstalled = true;
       cachedSettings = loadSettings();
       installInterceptors(() => {
-        showToast("红薯猪已拦截跳转官方 App");
+        showToast("小红猪已拦截跳转官方 App");
       });
       mediaController = installMediaEnhancements(showToast, (isLightboxOpen) => {
         if (isLightboxOpen) {

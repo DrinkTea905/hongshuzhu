@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">红薯猪</string>
-    <string name="press_again_to_exit">再按一次退出红薯猪</string>
+    <string name="app_name">小红猪</string>
+    <string name="press_again_to_exit">再按一次退出小红猪</string>
     <string name="saving_image">正在保存高清原图…</string>
     <string name="save_image_success">已保存原图到相册/HongShuZhu</string>
     <string name="save_image_failed">保存图片失败，请稍后重试</string>
-    <string name="blocked_app_launch">红薯猪已拦截跳转官方 App</string>
+    <string name="blocked_app_launch">小红猪已拦截跳转官方 App</string>
 </resources>

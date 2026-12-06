@@ -355,7 +355,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         AlertDialog.Builder(this)
-            .setTitle("发现红薯猪新版本 v${manifest.appVersionName}")
+            .setTitle("发现小红猪新版本 v${manifest.appVersionName}")
             .setMessage(message)
             .setPositiveButton("立即更新") { _, _ ->
                 startApkDownloadAndInstall(manifest)
@@ -430,7 +430,7 @@ class MainActivity : AppCompatActivity() {
         if (!packageManager.canRequestPackageInstalls()) {
             AlertDialog.Builder(this)
                 .setTitle("需要允许安装未知应用")
-                .setMessage("安装包已通过安全校验。请先在系统设置中允许「红薯猪」安装应用，授权后返回再点击更新即可直接覆盖升级。")
+                .setMessage("安装包已通过安全校验。请先在系统设置中允许「小红猪」安装应用，授权后返回再点击更新即可直接覆盖升级。")
                 .setPositiveButton("去开启") { _, _ ->
                     val intent = Intent(
                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

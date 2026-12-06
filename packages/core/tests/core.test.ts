@@ -140,8 +140,12 @@ describe('HongShuZhu Core Engine', () => {
     expect(host).not.toBeNull();
     expect(ui.isDrawerOpen()).toBe(false);
 
-    const aaBtn = host!.shadowRoot!.querySelector<HTMLButtonElement>('.hsz-aa-btn')!;
-    aaBtn.click();
+    const appearanceTab = host!.shadowRoot!.querySelector<HTMLButtonElement>('[data-tab="appearance"]')!;
+    const noteAaBtn = host!.shadowRoot!.querySelector<HTMLButtonElement>('.hsz-note-aa-btn')!;
+
+    // On feed page: bottom 5th tab opens drawer; note-view floating Aa button stays hidden
+    expect(noteAaBtn.classList.contains('visible')).toBe(false);
+    appearanceTab.click();
     expect(ui.isDrawerOpen()).toBe(true);
 
     const sepiaBtn = host!.shadowRoot!.querySelector<HTMLButtonElement>('[data-theme-opt="sepia"]')!;
@@ -150,6 +154,14 @@ describe('HongShuZhu Core Engine', () => {
 
     ui.closeDrawer();
     expect(ui.isDrawerOpen()).toBe(false);
+
+    // When a note modal opens: bottom nav hides and bottom-right translucent Aa button appears
+    document.body.insertAdjacentHTML('beforeend', '<div class="note-detail-mask"><div id="noteContainer"></div></div>');
+    ui.updateRouteState();
+    expect(noteAaBtn.classList.contains('visible')).toBe(true);
+    noteAaBtn.click();
+    expect(ui.isDrawerOpen()).toBe(true);
+    ui.closeDrawer();
   });
 
   it('handles native back button hierarchy (Aa drawer -> login modal -> note modal -> fallback)', () => {

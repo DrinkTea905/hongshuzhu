@@ -5,7 +5,7 @@ export const CORE_STYLE_ID = 'hsz-core-styles';
 export function buildCoreStyles(): string {
   return /* css */ `
 /* ==========================================================================
-   HongShuZhu (红薯猪) Core Mobile Reader Styles v1.0.1
+   小红猪 (XiaoHongZhu) Core Mobile Reader Styles v1.1.0
    Zero-API-touching pure CSS/DOM mobile layout, typography & eye-care themes
    ========================================================================== */
 

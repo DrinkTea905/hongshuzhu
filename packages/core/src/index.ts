@@ -112,7 +112,7 @@ export function initHongShuZhu(): void {
     cachedSettings = loadSettings();
 
     installInterceptors(() => {
-      showToast('红薯猪已拦截跳转官方 App');
+      showToast('小红猪已拦截跳转官方 App');
     });
     mediaController = installMediaEnhancements(showToast, (isLightboxOpen) => {
       if (isLightboxOpen) {

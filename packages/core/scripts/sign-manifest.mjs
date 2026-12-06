@@ -67,7 +67,7 @@ const payload = {
   coreVersion: corePkg.version,
   coreSha256: sha256File(coreJsPath),
   minAppVersionCode: 5,
-  changelog: changelog || `红薯猪 ${releaseTag}：支持手机端免梯子自动更新、评论区看图放大与大字护眼优化。`,
+  changelog: changelog || `小红猪 ${releaseTag}：支持手机端免梯子自动更新、底栏 5 Tab 外观设置、评论区看图放大与大字护眼优化。`,
   publishedAt: new Date().toISOString(),
 };
 
